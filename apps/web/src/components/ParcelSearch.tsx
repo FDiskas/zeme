@@ -1,8 +1,14 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { parseSearchQuery, SEARCH_KIND_LABELS, type ParcelSearchItem, type SearchQuery } from "@zeme/shared";
+import {
+  parcelPath,
+  parseSearchQuery,
+  SEARCH_KIND_LABELS,
+  shortAddress,
+  type ParcelSearchItem,
+  type SearchQuery,
+} from "@zeme/shared";
 import { orpcClient } from "../lib/orpc";
-import { shortAddress } from "../lib/report-format";
 import { RECENT_LIMIT, useRecentParcels } from "../lib/useRecentParcels";
 import { CheckIcon, ChevronRight, CloseIcon, InfoIcon, SearchIcon, Spinner, WarningIcon } from "./icons";
 
@@ -71,7 +77,7 @@ export function ParcelSearch() {
     try {
       const data = await orpcClient.parcel.autocomplete({ query: trimmed });
       if (data.length === 1 && parsed.kind !== "address") {
-        navigate(`/parcel/${encodeURIComponent(data[0]!.cadastralRegNo)}`);
+        navigate(parcelPath(data[0]!.cadastralRegNo));
         return;
       }
       setResults(data);
@@ -169,7 +175,7 @@ export function ParcelSearch() {
                     return (
                       <li key={item.id} className="flex min-w-0 items-center gap-1">
                         <Link
-                          to={`/parcel/${encodeURIComponent(item.id)}`}
+                          to={parcelPath(item.id)}
                           className="flex min-h-11 min-w-0 flex-1 items-baseline gap-x-3 rounded-pill px-3 py-2 no-underline transition-colors duration-150 hover:bg-paper focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus active:bg-paper-2"
                         >
                           <span title={address} className="min-w-0 flex-1 truncate text-md text-ink">
@@ -256,7 +262,7 @@ export function ParcelSearch() {
             <li key={result.cadastralRegNo}>
               <button
                 type="button"
-                onClick={() => navigate(`/parcel/${encodeURIComponent(result.cadastralRegNo)}`)}
+                onClick={() => navigate(parcelPath(result.cadastralRegNo))}
                 className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors duration-150 hover:bg-paper focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus active:bg-paper-2"
               >
                 <span className="min-w-0">

@@ -56,7 +56,7 @@ type Props = {
 function FieldValue({ value, isLink, href, externalHref }: { value: string; isLink?: boolean; href?: string; externalHref?: string }) {
   if (externalHref) {
     return (
-      <a href={externalHref} target="_blank" rel="noreferrer" className={`link ${/\s/.test(value) ? "wrap-break-word" : "whitespace-nowrap"}`}>
+      <a href={externalHref} target="_blank" rel="noreferrer nofollow" className={`link ${/\s/.test(value) ? "wrap-break-word" : "whitespace-nowrap"}`}>
         {value}
       </a>
     );

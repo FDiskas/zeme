@@ -4,10 +4,6 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="Reginfo.lt: aiški žemės sklypo ir pastatų informacija iš viešų Lietuvos registrų."
-    />
     <meta name="theme-color" content="#f5f2ea" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -15,10 +11,24 @@
       href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600&family=Red+Hat+Text:wght@400;500&family=Red+Hat+Mono:wght@500&display=swap"
       rel="stylesheet"
     />
+    <!--
+      nginx (SSI) replaces the block below with this page's own head and puts
+      a parcel's summary into #root: see nginx.conf and
+      apps/server/src/services/seo-page.ts. Without nginx (vite dev, or the
+      server down) the block's defaults stay.
+    -->
+    <!--# block name="default-head" -->
     <title>Reginfo.lt: sklypo ir pastatų informacija</title>
+    <meta
+      name="description"
+      content="Reginfo.lt: aiški žemės sklypo ir pastatų informacija iš viešų Lietuvos registrų."
+    />
+    <!--# endblock -->
+    <!--# include virtual="/_seo/head$request_uri" stub="default-head" -->
   </head>
   <body>
-    <div id="root"></div>
+    <!--# block name="empty" --><!--# endblock -->
+    <div id="root"><!--# include virtual="/_seo/body$request_uri" stub="empty" --></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

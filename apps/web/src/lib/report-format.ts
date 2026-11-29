@@ -83,21 +83,6 @@ export function formatUniqueNumber(value: string): string {
   return trimmed.replace(/(\d{4})(?=\d)/g, "$1-");
 }
 
-// "Tilto g. 2A, Vilniaus m." out of a full address, for one-line lists. BIIP
-// writes from the municipality down ("Vilniaus m. sav., Senamiesčio sen.,
-// Vilniaus m., Tilto g. 2A"), OpenStreetMap from the house number up ("2A,
-// Tilto g., Vilnius, …, Lietuva"); both drop to street and place.
-export function shortAddress(address: string): string {
-  const parts = address.split(",").map((part) => part.trim());
-  const biipOrder = /\bsav\.$/.test(parts[0] ?? "");
-  const kept = parts.filter(
-    (part) => part !== "" && part !== "Lietuva" && !/^\d{5}$/.test(part) && !/(sav\.|savivaldybė|sen\.|seniūnija|apskritis)$/.test(part),
-  );
-  if (biipOrder) kept.reverse();
-  else if (kept.length > 1 && /^\d+\w*$/.test(kept[0]!)) kept.splice(0, 2, `${kept[1]} ${kept[0]}`);
-  return kept.slice(0, 2).join(", ") || address;
-}
-
 export function isNoiseValue(value: unknown): boolean {
   if (value === null || value === undefined) return true;
   if (typeof value === "string")

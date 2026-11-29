@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { parcelPageTitle, staticPageMeta } from "@zeme/shared";
 import { ExploreMap, ParcelMap } from "./components/ParcelMap";
 import { ReportPanel } from "./components/ReportPanel";
 import { ReportProgress } from "./components/ReportProgress";
@@ -9,6 +10,7 @@ import { DataSourcesPage } from "./components/DataSourcesPage";
 import { TermsPage } from "./components/TermsPage";
 import { MapExplorePage } from "./components/MapExplorePage";
 import { ParcelAtPointPage } from "./components/ParcelAtPointPage";
+import { NotFoundPage } from "./components/NotFoundPage";
 import { Footer, Header, SaleNotice } from "./components/SiteChrome";
 import { RecentlyViewed } from "./components/RecentlyViewed";
 import { ParcelSearch } from "./components/ParcelSearch";
@@ -27,6 +29,7 @@ import { generateParcelPdf } from "./lib/orpc";
 import { parcelKml, parcelPolygons } from "./lib/geo";
 import { useRecentParcels } from "./lib/useRecentParcels";
 import { pendingPanels, useParcelReport } from "./lib/useParcelReport";
+import { useDocumentTitle } from "./lib/useDocumentTitle";
 
 function HomePage() {
   return (
@@ -104,6 +107,7 @@ function ParcelPage() {
 
   const recent = useRecentParcels();
   const { report, status, rebuilt, run, reload, retry } = useParcelReport(cadastralRegNo, recent.remember);
+  useDocumentTitle(parcelPageTitle(report ?? { cadastralRegNo }));
   const loading = status === "loading";
   const pending = pendingPanels(report, status);
   // A failed source is asked again within the saved report, so not until the
@@ -358,10 +362,18 @@ function ScrollOnNavigate() {
   return null;
 }
 
+// Titles of the pages in STATIC_PAGES; parcel and 404 pages set their own.
+function StaticPageTitle() {
+  const { pathname } = useLocation();
+  useDocumentTitle(staticPageMeta(pathname)?.title);
+  return null;
+}
+
 function App() {
   return (
     <div className="flex min-h-dvh flex-col">
       <ScrollOnNavigate />
+      <StaticPageTitle />
       <SaleNotice />
       <Header />
       <div className="flex-1">
@@ -373,6 +385,7 @@ function App() {
           <Route path="/duomenu-saltiniai" element={<DataSourcesPage />} />
           <Route path="/apie" element={<AboutPage />} />
           <Route path="/naudojimosi-taisykles" element={<TermsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </div>
       <Footer />

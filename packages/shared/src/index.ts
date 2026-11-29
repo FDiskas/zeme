@@ -207,3 +207,4 @@ export type ReportEvent = z.infer<typeof reportEventSchema>;
 export type ParcelPdfOutput = z.infer<typeof parcelPdfOutputSchema>;
 
 export * from "./search-query";
+export * from "./seo";

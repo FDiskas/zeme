@@ -5,6 +5,11 @@ import { prisma } from "./db";
 import { join } from "node:path";
 import { cachedInfostatybaProjectUrl, infostatybaProjectUrl } from "./services/infostatyba-link";
 import { infostatybaWaitPage } from "./services/infostatyba-wait-page";
+import { renderSeoBody, renderSeoHead, renderSitemap } from "./services/seo-page";
+
+const SEO_HEAD_PREFIX = "/_seo/head";
+const SEO_BODY_PREFIX = "/_seo/body";
+const HTML_HEADERS = { "Content-Type": "text/html; charset=utf-8" };
 
 // Ensure DB schema exists without relying on prisma CLI at runtime.
 // Idempotent — safe to run on every startup.
@@ -124,7 +129,19 @@ const server = Bun.serve({
       const known = cachedInfostatybaProjectUrl(address, projectName);
       if (known) return Response.redirect(known, 302);
       const lookup = `/api/infostatyba/url?${new URLSearchParams({ adresas: address, pavadinimas: projectName })}`;
-      return new Response(infostatybaWaitPage(lookup), { headers: { "Content-Type": "text/html; charset=utf-8" } });
+      return new Response(infostatybaWaitPage(lookup), { headers: HTML_HEADERS });
+    }
+
+    // Parts of index.html that nginx fills in per page (SSI); only nginx's own
+    // subrequests reach them. The rest of the path is the page's address.
+    if (pathname.startsWith(SEO_HEAD_PREFIX)) {
+      return new Response(await renderSeoHead(pathname.slice(SEO_HEAD_PREFIX.length)), { headers: HTML_HEADERS });
+    }
+    if (pathname.startsWith(SEO_BODY_PREFIX)) {
+      return new Response(await renderSeoBody(pathname.slice(SEO_BODY_PREFIX.length)), { headers: HTML_HEADERS });
+    }
+    if (pathname === "/sitemap.xml") {
+      return new Response(await renderSitemap(), { headers: { "Content-Type": "application/xml; charset=utf-8" } });
     }
 
     if (pathname === "/api/health") {

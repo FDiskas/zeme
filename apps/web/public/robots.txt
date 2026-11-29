@@ -1,0 +1,6 @@
+User-agent: *
+# Server endpoints: redirects, JSON and PDFs, not pages. /rpc stays open:
+# parcel pages fetch their content through it when Google renders them.
+Disallow: /api/
+
+Sitemap: https://reginfo.lt/sitemap.xml

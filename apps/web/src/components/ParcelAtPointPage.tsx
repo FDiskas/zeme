@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { parcelPath } from "@zeme/shared";
 import { resolveParcelByPoint } from "../lib/orpc";
 import { ChevronLeft, Spinner } from "./icons";
 
@@ -24,7 +25,7 @@ export function ParcelAtPointPage() {
       .then((result) => {
         if (ignore) return;
         if (result) {
-          navigate(`/parcel/${encodeURIComponent(result.cadastralRegNo)}`, { replace: true });
+          navigate(parcelPath(result.cadastralRegNo), { replace: true });
         } else {
           setState("not-found");
         }

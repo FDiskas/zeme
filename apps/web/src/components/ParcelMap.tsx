@@ -2,8 +2,7 @@ import { MapContainer, Polygon, TileLayer, Tooltip, useMap, useMapEvents } from 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { latLngBounds, type Map as LeafletMap } from "leaflet";
-import type { ParcelReport } from "@zeme/shared";
-import type { OrthoSeries } from "@zeme/shared";
+import { parcelPath, type OrthoSeries, type ParcelReport } from "@zeme/shared";
 import { getParcelsByBbox } from "../lib/orpc";
 import { buildingsInParcel } from "../lib/geo";
 import {
@@ -517,7 +516,7 @@ export function ExploreMap() {
   const [map, setMap] = useState<LeafletMap | null>(null);
 
   function navigateToParcel(cadastralRegNo: string) {
-    navigate(`/parcel/${encodeURIComponent(cadastralRegNo)}`);
+    navigate(parcelPath(cadastralRegNo));
   }
 
   return (
@@ -567,7 +566,7 @@ export function ParcelMap({ report }: Props) {
   ]);
 
   function navigateToParcel(cadastralRegNo: string) {
-    navigate(`/parcel/${encodeURIComponent(cadastralRegNo)}`);
+    navigate(parcelPath(cadastralRegNo));
   }
 
   if (polygon.length === 0) {

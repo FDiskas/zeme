@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { shortAddress } from "../lib/report-format";
+import { parcelPath, shortAddress } from "@zeme/shared";
 import { RECENT_LIMIT, type SearchHistoryItem } from "../lib/useRecentParcels";
 import { CloseIcon } from "./icons";
 
@@ -37,7 +37,7 @@ export function RecentlyViewed({ history, onRemove, onClear }: Props) {
           return (
             <li key={item.id} className="flex min-w-0 items-center gap-1">
               <Link
-                to={`/parcel/${encodeURIComponent(item.id)}`}
+                to={parcelPath(item.id)}
                 className="-ml-2 flex min-h-11 min-w-0 flex-1 items-baseline gap-x-3 rounded-pill px-2 py-2 transition-colors duration-150 hover:bg-paper-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus active:bg-paper-3"
               >
                 <span title={address} className="min-w-0 flex-1 truncate text-md text-ink">
