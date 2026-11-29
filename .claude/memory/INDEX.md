@@ -24,7 +24,7 @@
 - [redesign-approach](feedback/redesign-approach.md) — redesign method: apply /solid + /ui-ux-pro-max skills; use codebase MCP to analyze code first. keywords: redesign, approach, solid, ui-ux-pro-max, codebase, mcp, methodology
 - [prefer-simple-cache-repair](feedback/prefer-simple-cache-repair.md) — for pure-cache tables, wipe-and-rebuild beats a targeted verify-and-delete script. keywords: cache, repair, cleanup, simplicity, wipe, rebuild, ParcelReport
 - [boy-scout-rule](feedback/boy-scout-rule.md) — always leave touched files cleaner than found (stale comments, misplaced imports, typos, small duplication). keywords: boy scout rule, cleanup, code quality, always
-- [clean-code-skills-on-ts-edits](feedback/clean-code-skills-on-ts-edits.md) — load typescript-clean-code + boy-scout (clean-tests for tests) before TS edits; PreToolUse hook reminds once per session. keywords: clean code, typescript, skills, hook
+- [clean-code-skills-on-ts-edits](feedback/clean-code-skills-on-ts-edits.md) — clean-code skills/hooks via coders plugin; hooks = cross-platform node, no bash or machine paths. keywords: clean code, typescript, hook, cross-platform, git bash
 
 ## decisions/ ([Topic Index](decisions/INDEX.md))
 

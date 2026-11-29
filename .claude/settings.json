@@ -1,26 +1,13 @@
 {
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "echo '{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"Invoke the /auto-memory skill now, before responding to the user, to load relevant project memory.\"}}'"
-          }
-        ]
+  "extraKnownMarketplaces": {
+    "coders": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/FDiskas/claude-plugin.git"
       }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Edit|Write|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/ts-clean-code-reminder.sh",
-            "timeout": 10
-          }
-        ]
-      }
-    ]
+    }
+  },
+  "enabledPlugins": {
+    "coders@coders": true
   }
 }

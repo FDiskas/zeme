@@ -4,4 +4,4 @@
 - [redesign-approach](redesign-approach.md) — redesign method: /solid + /ui-ux-pro-max skills; analyze code first. tags: redesign, approach
 - [prefer-simple-cache-repair](prefer-simple-cache-repair.md) — pure-cache tables: wipe-and-rebuild beats targeted repair scripts. tags: cache, repair
 - [boy-scout-rule](boy-scout-rule.md) — leave touched files cleaner than found. tags: boy scout rule, cleanup
-- [clean-code-skills-on-ts-edits](clean-code-skills-on-ts-edits.md) — load typescript-clean-code + boy-scout (clean-tests for tests) before TS edits; hook reminds once per session. tags: clean code, typescript, skills, hook
+- [clean-code-skills-on-ts-edits](clean-code-skills-on-ts-edits.md) — clean-code skills/hooks via coders plugin; hooks = cross-platform node, no bash or machine paths. tags: clean code, typescript, hook, cross-platform

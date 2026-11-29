@@ -42,7 +42,7 @@ export function SaleNotice() {
         <span>
           Projektas parduodamas. Dėl pasiūlymų kreipkitės:{" "}
           <a
-            href="https://www.domreg.lt/paslaugos/whois/?search=reginfo.lt"
+            href="https://www.domreg.lt/paslaugos/whois-contact/?cname=reginfo.lt"
             target="_blank"
             rel="noreferrer"
             className="link"
