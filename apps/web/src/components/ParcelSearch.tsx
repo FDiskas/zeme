@@ -8,9 +8,23 @@ import {
   type ParcelSearchItem,
   type SearchQuery,
 } from "@zeme/shared";
+import { canLocate, locateCurrentPosition, ROUGH_ACCURACY_M } from "../lib/currentPosition";
+import { mapPointPath } from "../lib/mapPoint";
 import { orpcClient } from "../lib/orpc";
 import { RECENT_LIMIT, useRecentParcels } from "../lib/useRecentParcels";
-import { CheckIcon, ChevronRight, CloseIcon, InfoIcon, SearchIcon, Spinner, WarningIcon } from "./icons";
+import {
+  CheckIcon,
+  ChevronRight,
+  CloseIcon,
+  CrosshairIcon,
+  InfoIcon,
+  SearchIcon,
+  Spinner,
+  WarningIcon,
+} from "./icons";
+
+const FIELD_KEY_CLASS =
+  "absolute top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-pill text-muted transition-colors duration-150 hover:bg-paper-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus";
 
 // One parcel, Tilto g. 2A in Vilnius, written every way the search reads. A
 // kind with no example to type (a Maps link) says where to get one instead,
@@ -46,8 +60,9 @@ function notFoundNote(query: SearchQuery): string {
 /**
  * The home page search: one field that reads numbers, addresses, coordinates
  * and Google Maps links. It names the kind it recognised as the reader types,
- * opens a parcel directly when the entry pins exactly one, and lists the
- * matches of an address. While the field is empty and focused, a menu under
+ * opens a parcel directly when the entry pins exactly one, opens the map at a
+ * point (coordinates, a Maps link with a pin), and lists the matches of an
+ * address. While the field is empty and focused, a menu under
  * it holds the parcels opened lately and what can be typed.
  */
 export function ParcelSearch() {
@@ -58,8 +73,28 @@ export function ParcelSearch() {
   const [loading, setLoading] = useState(false);
   const [searchNote, setSearchNote] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [locating, setLocating] = useState(false);
 
   const recognised = query.trim().length >= 2 ? parseSearchQuery(query) : null;
+
+  // Writes the reader's own location into the field; the reader then searches.
+  async function fillCurrentPosition() {
+    setLocating(true);
+    setMenuOpen(false);
+    setResults([]);
+    setSearchNote(null);
+    try {
+      const { coordinates, accuracyM } = await locateCurrentPosition();
+      setQuery(coordinates);
+      if (accuracyM > ROUGH_ACCURACY_M) {
+        setSearchNote(`Vieta nustatyta apytiksliai (±${accuracyM} m). Žemėlapyje pasirinkite, kuris sklypas jūsų.`);
+      }
+    } catch (error) {
+      setSearchNote(error instanceof Error ? error.message : "Vietos nustatyti nepavyko.");
+    } finally {
+      setLocating(false);
+    }
+  }
 
   async function search(text: string) {
     const trimmed = text.trim();
@@ -70,6 +105,12 @@ export function ParcelSearch() {
     setSearchNote(null);
     if (parsed.kind === "link") {
       setSearchNote(notFoundNote(parsed));
+      return;
+    }
+    // A point opens the map there: the reader picks the parcel, since the one
+    // right under a rough point may be a road or a neighbour's.
+    if (parsed.kind === "gps" || parsed.kind === "lks" || parsed.kind === "maps-link") {
+      navigate(mapPointPath(parsed));
       return;
     }
 
@@ -130,15 +171,32 @@ export function ParcelSearch() {
               enterKeyHint="search"
               autoComplete="off"
               spellCheck={false}
-              className="field pr-14 pl-13"
+              className={`field pl-13 ${canLocate() ? "pr-26" : "pr-14"}`}
             />
+            {canLocate() ? (
+              <button
+                type="button"
+                onClick={fillCurrentPosition}
+                disabled={locating}
+                aria-busy={locating}
+                aria-label="Įrašyti mano vietos koordinates"
+                title="Mano vieta"
+                className={`${FIELD_KEY_CLASS} right-13`}
+              >
+                {locating ? (
+                  <Spinner className="h-5 w-5 animate-spin rounded-full border-2 border-ink/30 border-t-ink" />
+                ) : (
+                  <CrosshairIcon className="h-5 w-5" />
+                )}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setMenuOpen((open) => !open)}
               aria-label="Ką galima įvesti?"
               aria-expanded={menuOpen}
               aria-controls="search-examples"
-              className="absolute top-1/2 right-1.5 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-pill text-muted transition-colors duration-150 hover:bg-paper-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+              className={`${FIELD_KEY_CLASS} right-1.5`}
             >
               <InfoIcon className="h-5 w-5" />
             </button>

@@ -492,6 +492,15 @@
 	fill-opacity: 0.3;
 }
 
+/* The point a search opened the map at (typed coordinates, "my location"):
+   a tangerine dot ringed in paper, so it reads on the map and the orthophoto. */
+.map-point {
+	stroke: var(--color-plate);
+	stroke-width: 3;
+	fill: var(--color-parcel);
+	fill-opacity: 1;
+}
+
 [data-basemap="ortho"] .leaflet-interactive.map-neighbor {
 	stroke: var(--color-plate);
 	fill: var(--color-plate);

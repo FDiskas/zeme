@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { parcelPath } from "@zeme/shared";
+import { mapPointPath } from "../lib/mapPoint";
 import { resolveParcelByPoint } from "../lib/orpc";
 import { ChevronLeft, Spinner } from "./icons";
 
@@ -66,7 +67,7 @@ export function ParcelAtPointPage() {
                 : "Nepavyko surasti sklypo. Bandykite dar kartą vėliau."}
             </p>
             <Link
-              to="/zemelapis"
+              to={validPoint ? mapPointPath({ lat, lng }) : "/zemelapis"}
               className="btn btn--secondary"
             >
               Ieškoti žemėlapyje

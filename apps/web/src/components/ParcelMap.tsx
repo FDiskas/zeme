@@ -1,4 +1,4 @@
-import { MapContainer, Polygon, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import { CircleMarker, MapContainer, Pane, Polygon, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { latLngBounds, type Map as LeafletMap } from "leaflet";
@@ -21,6 +21,7 @@ import {
   type Basemap,
   type CoverageOperator,
 } from "../lib/basemap";
+import type { MapPoint } from "../lib/mapPoint";
 import { parcelCenter } from "../lib/report-format";
 import { CrosshairIcon, CubeIcon, LayersIcon, MinusIcon, PlusIcon } from "./icons";
 import { MeasureTool } from "./MeasureTool";
@@ -487,6 +488,8 @@ function ViewportParcelsLayer({
 // browsing the whole country before the user has picked anything.
 const LITHUANIA_CENTER: [number, number] = [55.33, 23.88];
 const LITHUANIA_ZOOM = 8;
+// Close enough on a searched point to tell one parcel from the next.
+const POINT_ZOOM = 18;
 
 // Shows a "zoom in to see parcels" hint whenever the map is zoomed out past the
 // viewport layer's threshold, since ViewportParcelsLayer silently renders
@@ -507,8 +510,9 @@ function ZoomHint() {
 }
 
 // A full-country map for free browsing: no subject parcel, just the viewport
-// layer so panning/zooming around Lithuania reveals clickable sklypai.
-export function ExploreMap() {
+// layer so panning/zooming around Lithuania reveals clickable sklypai. Given a
+// point, it opens close in on it and marks it; the reader picks the parcel.
+export function ExploreMap({ point = null }: { point?: MapPoint | null }) {
   const navigate = useNavigate();
   const [basemap, setBasemap] = useBasemap();
   const ortho = useOrtho();
@@ -525,11 +529,25 @@ export function ExploreMap() {
       className="-mx-(--gutter) flex min-h-96 flex-1 flex-col overflow-hidden isolate border-y border-rule bg-plate md:mx-0 md:rounded-card md:border"
     >
       <div className="relative min-h-0 flex-1">
-        <MapContainer ref={setMap} center={LITHUANIA_CENTER} zoom={LITHUANIA_ZOOM} maxZoom={20} zoomControl={false} className="h-full w-full">
+        <MapContainer
+          ref={setMap}
+          center={point ? [point.lat, point.lng] : LITHUANIA_CENTER}
+          zoom={point ? POINT_ZOOM : LITHUANIA_ZOOM}
+          maxZoom={20}
+          zoomControl={false}
+          className="h-full w-full"
+        >
           <FillContainer />
           <ZoomHint />
           <ViewportParcelsLayer excludeIds={EMPTY_IDS} onNavigate={navigateToParcel} />
           <BaseLayers basemap={basemap} ortho={ortho} coverage={coverage} />
+          {point ? (
+            // Its own pane above the parcel outlines, which load later and would
+            // otherwise cover it; it lets clicks through to the parcel beneath.
+            <Pane name="search-point" style={{ zIndex: 450, pointerEvents: "none" }}>
+              <CircleMarker center={[point.lat, point.lng]} radius={8} interactive={false} className="map-point" />
+            </Pane>
+          ) : null}
         </MapContainer>
         <MapZoomKeys map={map}>
           <MeasureTool map={map} />

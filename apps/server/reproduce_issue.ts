@@ -13,7 +13,7 @@ async function run() {
 
     if (process.env.DISABLE_PDF !== 'true') {
       console.log('Step 2: renderReportPdf');
-      const pdf = await renderReportPdf(reportDataValue);
+      const pdf = await renderReportPdf(reportDataValue, "reproduce-issue.pdf");
       console.log('renderReportPdf success', pdf ? "PDF generated" : "No PDF");
     } else {
       console.log('Step 2: Skipped (DISABLE_PDF=true)');

@@ -9,5 +9,5 @@
     "esModuleInterop": true,
     "types": ["bun"]
   },
-  "include": ["src", "prisma"]
+  "include": ["src", "prisma", "*.ts"]
 }

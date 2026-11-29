@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "check-env": "cd apps/server && bun run check-env",
-    "dev": "bun run check-env && { bun run dev:server & bun run dev:web; wait; }",
+    "dev": "bun run check-env && bun run scripts/dev.ts",
     "dev:web": "cd apps/web && bun run dev",
     "dev:server": "cd apps/server && bun run dev",
     "build:web": "cd apps/web && bun run build",
@@ -18,7 +18,9 @@
   ],
   "devDependencies": {
     "@hey-api/openapi-ts": "^0.97.2",
-    "@types/node": "^26.6.3",
-    "dotenv-cli": "^11.0.0"
+    "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.11",
+    "dotenv-cli": "^11.0.0",
+    "typescript": "~6.0.2"
   }
 }
