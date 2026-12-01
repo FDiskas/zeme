@@ -6,6 +6,7 @@ node*modules
 !**/.env.example
 **/dist
 apps/server/generated/pdf
+apps/server/generated/og
 apps/server/prisma/dev.db
 apps/server/prisma/dev.db-shm
 apps/server/prisma/dev.db-wal

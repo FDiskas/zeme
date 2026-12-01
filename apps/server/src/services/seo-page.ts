@@ -6,30 +6,38 @@ import {
   SITE_URL,
   STATIC_PAGES,
   hasStreetAddress,
+  normalizeCadastralRegNo,
   normalizePagePath,
   parcelPageTitle,
   parcelPath,
   parcelPlace,
-  parcelReportSchema,
   staticPageMeta,
   type PageMeta,
   type ParcelReport,
 } from "@zeme/shared";
 import { prisma } from "../db";
-import { escapeHtml, formatValue, getReportMetrics, renderParcelSummaryTable } from "./report-summary";
+import { loadParcelPreview, type ParcelPreview } from "./parcel-preview";
+import { escapeHtml, formatValue, renderParcelSummaryTable } from "./report-summary";
+import { parcelShareImage } from "./share-image";
 
 // What nginx writes into apps/web/index.html for each page through SSI: the
 // head (title, description, canonical address, share preview) and, for a
 // parcel whose report is saved, a plain summary inside #root that search
 // engines read before the app replaces it. A parcel without a saved report is
-// not indexed: building one takes some twenty registry queries.
+// not indexed: building one takes some twenty registry queries. It still gets
+// its own title, description and share picture from what is known of it.
 
 interface SeoPage extends PageMeta {
   canonicalPath?: string;
+  // The picture a shared link shows; the site's own when the page has none.
+  imagePath?: string;
   body: string;
 }
 
 const SHARE_IMAGE_URL = `${SITE_URL}/screens/hero-ortho.jpg`;
+const SHARE_IMAGE_WIDTH = 1200;
+const SHARE_IMAGE_HEIGHT = 630;
+export const PARCEL_IMAGE_PREFIX = "/og/parcel/";
 const MAX_CADASTRAL_LENGTH = 64;
 // Head and body come as two requests per page view; both read one entry.
 const PAGE_CACHE_TTL_MS = 60_000;
@@ -42,6 +50,7 @@ const pageCache = new Map<string, { expiresAt: number; page: Promise<SeoPage> }>
 export async function renderSeoHead(rawPath: string): Promise<string> {
   const page = await seoPage(decodePagePath(rawPath));
   const canonicalUrl = page.canonicalPath ? `${SITE_URL}${page.canonicalPath}` : undefined;
+  const imageUrl = page.imagePath ? `${SITE_URL}${page.imagePath}` : SHARE_IMAGE_URL;
   const tags = [
     `<title>${escapeHtml(page.title)}</title>`,
     metaTag("name", "description", page.description),
@@ -54,8 +63,15 @@ export async function renderSeoHead(rawPath: string): Promise<string> {
     metaTag("property", "og:title", page.title),
     metaTag("property", "og:description", page.description),
     canonicalUrl ? metaTag("property", "og:url", canonicalUrl) : "",
-    metaTag("property", "og:image", SHARE_IMAGE_URL),
+    metaTag("property", "og:image", imageUrl),
+    page.imagePath ? metaTag("property", "og:image:type", "image/jpeg") : "",
+    page.imagePath ? metaTag("property", "og:image:width", String(SHARE_IMAGE_WIDTH)) : "",
+    page.imagePath ? metaTag("property", "og:image:height", String(SHARE_IMAGE_HEIGHT)) : "",
+    metaTag("property", "og:image:alt", page.title),
     metaTag("name", "twitter:card", "summary_large_image"),
+    metaTag("name", "twitter:title", page.title),
+    metaTag("name", "twitter:description", page.description),
+    metaTag("name", "twitter:image", imageUrl),
   ];
   return tags.filter(Boolean).join("\n    ");
 }
@@ -96,6 +112,7 @@ function metaTag(attribute: "name" | "property", key: string, content: string): 
 
 // nginx hands the page address over escaped once or twice (the SSI include
 // escapes $request_uri again); page paths and cadastral numbers hold no "%".
+// A shared link often carries a query (?fbclid=…), which is no part of the page.
 function decodePagePath(rawPath: string): string {
   let path = rawPath || "/";
   for (let round = 0; round < 3 && path.includes("%"); round++) {
@@ -105,7 +122,7 @@ function decodePagePath(rawPath: string): string {
       break;
     }
   }
-  return path;
+  return path.split(/[?#]/, 1)[0] || "/";
 }
 
 function seoPage(path: string): Promise<SeoPage> {
@@ -129,48 +146,58 @@ async function resolvePage(path: string): Promise<SeoPage> {
   return { ...meta, canonicalPath: normalizePagePath(path), body: "" };
 }
 
-async function parcelPage(cadastralRegNo: string): Promise<SeoPage> {
-  if (!cadastralRegNo || cadastralRegNo.length > MAX_CADASTRAL_LENGTH) return { ...NOT_FOUND_PAGE, body: "" };
+async function parcelPage(rawCadastralRegNo: string): Promise<SeoPage> {
+  if (!rawCadastralRegNo || rawCadastralRegNo.length > MAX_CADASTRAL_LENGTH) return { ...NOT_FOUND_PAGE, body: "" };
+  // "0101/41:102" is the parcel "0101/0041:0102": one page, one picture.
+  const cadastralRegNo = normalizeCadastralRegNo(rawCadastralRegNo) ?? rawCadastralRegNo;
 
-  const report = await savedReport(cadastralRegNo);
-  if (!report) {
+  const preview = await loadParcelPreview(cadastralRegNo).catch(() => undefined);
+  if (!preview) {
     return { title: parcelPageTitle({ cadastralRegNo }), description: SITE_DESCRIPTION, indexable: false, body: "" };
   }
+
+  // Draw the picture now: the crawler asks for it right after the page.
+  void parcelShareImage(preview);
+  const page = {
+    title: parcelPageTitle(preview),
+    description: parcelDescription(preview),
+    imagePath: parcelImagePath(preview.cadastralRegNo),
+  };
+  if (!preview.report) return { ...page, indexable: false, body: "" };
   return {
-    title: parcelPageTitle(report),
-    description: parcelDescription(report),
+    ...page,
     indexable: true,
-    canonicalPath: parcelPath(report.cadastralRegNo),
-    body: renderParcelSummary(report),
+    canonicalPath: parcelPath(preview.report.cadastralRegNo),
+    body: renderParcelSummary(preview.report),
   };
 }
 
-async function savedReport(cadastralRegNo: string): Promise<ParcelReport | undefined> {
-  const row = await prisma.parcelReport.findUnique({
-    where: { cadastralRegNo },
-    select: { reportData: true },
-  });
-  if (!row) return undefined;
-  try {
-    const parsed = parcelReportSchema.safeParse(JSON.parse(row.reportData));
-    return parsed.success ? parsed.data : undefined;
-  } catch {
-    return undefined;
-  }
+export function parcelImagePath(cadastralRegNo: string): string {
+  return `${PARCEL_IMAGE_PREFIX}${encodeURIComponent(cadastralRegNo)}.jpg`;
+}
+
+// The parcel's picture for /og/parcel/<number>.jpg, or undefined when the
+// parcel is unknown (or its picture cannot be drawn).
+export async function renderParcelShareImage(rawPath: string): Promise<Buffer | undefined> {
+  const name = decodePagePath(rawPath).replace(/^\//, "");
+  if (!name.endsWith(".jpg")) return undefined;
+  const cadastralRegNo = normalizeCadastralRegNo(name.slice(0, -".jpg".length));
+  if (!cadastralRegNo) return undefined;
+  const preview = await loadParcelPreview(cadastralRegNo);
+  return preview ? parcelShareImage(preview) : undefined;
 }
 
 // "Žemės sklypas Tilto g. 2A, Vilniaus m. (kad. Nr. 0101/0041:0102): plotas
 // 0,18 ha, paskirtis – Kita, pastatų: 1. Ribos, …"
-function parcelDescription(report: ParcelReport): string {
-  const metrics = getReportMetrics(report);
-  const place = parcelPlace(report);
+function parcelDescription(preview: ParcelPreview): string {
+  const place = parcelPlace(preview);
   const subject = place
-    ? `Žemės sklypas ${place} (kad. Nr. ${report.cadastralRegNo})`
-    : `Žemės sklypas, kad. Nr. ${report.cadastralRegNo}`;
+    ? `Žemės sklypas ${place} (kad. Nr. ${preview.cadastralRegNo})`
+    : `Žemės sklypas, kad. Nr. ${preview.cadastralRegNo}`;
   const facts = [
-    typeof metrics.areaHa === "number" ? `plotas ${formatValue(metrics.areaHa)} ha` : "",
-    typeof metrics.landUse === "string" && metrics.landUse ? `paskirtis – ${metrics.landUse}` : "",
-    typeof metrics.buildingsCount === "number" ? `pastatų: ${metrics.buildingsCount}` : "",
+    typeof preview.areaHa === "number" ? `plotas ${formatValue(preview.areaHa)} ha` : "",
+    preview.landUse ? `paskirtis – ${preview.landUse}` : "",
+    typeof preview.buildingsCount === "number" ? `pastatų: ${preview.buildingsCount}` : "",
   ].filter(Boolean);
   const factList = facts.length > 0 ? `: ${facts.join(", ")}` : "";
   return `${subject}${factList}. Ribos, pastatai, apribojimai ir vertė iš viešų registrų.`;

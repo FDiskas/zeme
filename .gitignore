@@ -1,5 +1,6 @@
 node_modules
 apps/server/generated/.DS_Store
 apps/server/generated/pdf/
+apps/server/generated/og/
 apps/server/prisma/dev.db
 apps/server/dist/index.js

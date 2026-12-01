@@ -3,9 +3,10 @@ import { appRouter } from "./router";
 import { env } from "./env";
 import { prisma } from "./db";
 import { join } from "node:path";
+import { SITE_URL } from "@zeme/shared";
 import { cachedInfostatybaProjectUrl, infostatybaProjectUrl } from "./services/infostatyba-link";
 import { infostatybaWaitPage } from "./services/infostatyba-wait-page";
-import { renderSeoBody, renderSeoHead, renderSitemap } from "./services/seo-page";
+import { PARCEL_IMAGE_PREFIX, renderParcelShareImage, renderSeoBody, renderSeoHead, renderSitemap } from "./services/seo-page";
 
 const SEO_HEAD_PREFIX = "/_seo/head";
 const SEO_BODY_PREFIX = "/_seo/body";
@@ -139,6 +140,15 @@ const server = Bun.serve({
     }
     if (pathname.startsWith(SEO_BODY_PREFIX)) {
       return new Response(await renderSeoBody(pathname.slice(SEO_BODY_PREFIX.length)), { headers: HTML_HEADERS });
+    }
+    // The picture a shared link to a parcel shows. Without one (the parcel is
+    // unknown, or Chromium is not there to draw it) the site's own picture.
+    if (pathname.startsWith(PARCEL_IMAGE_PREFIX)) {
+      const image = await renderParcelShareImage(pathname.slice(PARCEL_IMAGE_PREFIX.length - 1));
+      if (!image) return Response.redirect(`${SITE_URL}/screens/hero-ortho.jpg`, 302);
+      return new Response(new Uint8Array(image), {
+        headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=3600" },
+      });
     }
     if (pathname === "/sitemap.xml") {
       return new Response(await renderSitemap(), { headers: { "Content-Type": "application/xml; charset=utf-8" } });

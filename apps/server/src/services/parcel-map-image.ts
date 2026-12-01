@@ -11,23 +11,59 @@ type Pixel = [number, number];
 const TILE_SIZE = 256;
 const TILE_URL = "https://tile.openstreetmap.org";
 const TILE_TIMEOUT_MS = 8000;
+
+export interface MapFrame {
+  width: number;
+  height: number;
+  // Free space kept between the parcel's outline and the frame's edge.
+  paddingX: number;
+  paddingY: number;
+}
+
+// Outline and fill colours of the parcel, its buildings and its neighbours.
+export interface MapPalette {
+  parcelStroke: string;
+  parcelFill: string;
+  parcelFillOpacity: number;
+  // A dark line under the parcel's edge, so it shows over any basemap.
+  parcelCasing?: string;
+  buildingStroke: string;
+  buildingFill: string;
+  buildingFillOpacity: number;
+  neighborStroke: string;
+  neighborFill: string;
+  neighborDash?: string;
+}
+
 // ~170 mm × 96 mm: the full A4 content width at 96 dpi.
-const FRAME_WIDTH = 640;
-const FRAME_HEIGHT = 360;
-const FRAME_PADDING = 48;
+const PDF_FRAME: MapFrame = { width: 640, height: 360, paddingX: 48, paddingY: 48 };
+
+// What the map draws: the parcel, and when known its buildings and neighbours.
+export type ParcelMapInput = Pick<ParcelReport, "coordinates"> & Partial<Pick<ParcelReport, "buildings" | "neighbors">>;
+
+export interface ParcelMapOptions {
+  frame?: MapFrame;
+  // The caption under the frame naming each colour. The PDF has it.
+  legend?: boolean;
+  palette?: MapPalette;
+}
 const MIN_ZOOM = 3;
 const MAX_ZOOM = 18;
 const EARTH_CIRCUMFERENCE_M = 40_075_016.686;
 const SCALE_BAR_MAX_PX = 120;
 const SCALE_STEPS_M = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
 
-// Mirrors the web map's theme tokens (map-parcel / map-building / map-neighbor).
-const PARCEL_STROKE = "#047857";
-const PARCEL_FILL = "#34c084";
-const BUILDING_STROKE = "#b45309";
-const BUILDING_FILL = "#f59e0b";
-const NEIGHBOR_STROKE = "#6b7a72";
-const NEIGHBOR_FILL = "#cbd6cf";
+// The PDF's colours (green parcel, amber buildings).
+const PDF_PALETTE: MapPalette = {
+  parcelStroke: "#047857",
+  parcelFill: "#34c084",
+  parcelFillOpacity: 0.22,
+  buildingStroke: "#b45309",
+  buildingFill: "#f59e0b",
+  buildingFillOpacity: 0.55,
+  neighborStroke: "#6b7a72",
+  neighborFill: "#cbd6cf",
+};
 
 // Web Mercator: [lng, lat] -> world pixel at the given zoom.
 function project([lng, lat]: LngLat, zoom: number): Pixel {
@@ -44,9 +80,9 @@ function outerRing(geometry: { coordinates: number[][][] }): LngLat[] {
 }
 
 // Highest zoom at which the parcel's bounding box fits inside the padded frame.
-function fitZoom(ring: LngLat[]): number {
-  const usableWidth = FRAME_WIDTH - 2 * FRAME_PADDING;
-  const usableHeight = FRAME_HEIGHT - 2 * FRAME_PADDING;
+function fitZoom(ring: LngLat[], frame: MapFrame): number {
+  const usableWidth = frame.width - 2 * frame.paddingX;
+  const usableHeight = frame.height - 2 * frame.paddingY;
 
   for (let zoom = MAX_ZOOM; zoom > MIN_ZOOM; zoom--) {
     const points = ring.map((point) => project(point, zoom));
@@ -97,7 +133,10 @@ function renderScaleBar(lat: number, zoom: number): string {
 }
 
 // Returns an HTML <figure>, or an empty string when the parcel has no outline.
-export async function renderParcelMapHtml(report: ParcelReport): Promise<string> {
+export async function renderParcelMapHtml(
+  report: ParcelMapInput,
+  { frame = PDF_FRAME, legend: withLegend = true, palette = PDF_PALETTE }: ParcelMapOptions = {},
+): Promise<string> {
   const parcel = outerRing(report.coordinates);
   if (parcel.length < 3) return "";
 
@@ -108,20 +147,20 @@ export async function renderParcelMapHtml(report: ParcelReport): Promise<string>
     .map((neighbor) => outerRing(neighbor.geometry))
     .filter((ring) => ring.length >= 3);
 
-  const zoom = fitZoom(parcel);
+  const zoom = fitZoom(parcel, frame);
   const projected = parcel.map((point) => project(point, zoom));
   const xs = projected.map(([x]) => x);
   const ys = projected.map(([, y]) => y);
   const origin: Pixel = [
-    (Math.min(...xs) + Math.max(...xs)) / 2 - FRAME_WIDTH / 2,
-    (Math.min(...ys) + Math.max(...ys)) / 2 - FRAME_HEIGHT / 2,
+    (Math.min(...xs) + Math.max(...xs)) / 2 - frame.width / 2,
+    (Math.min(...ys) + Math.max(...ys)) / 2 - frame.height / 2,
   ];
 
   const tileCount = 2 ** zoom;
   const tileJobs: Promise<string>[] = [];
-  for (let ty = Math.floor(origin[1] / TILE_SIZE); ty * TILE_SIZE < origin[1] + FRAME_HEIGHT; ty++) {
+  for (let ty = Math.floor(origin[1] / TILE_SIZE); ty * TILE_SIZE < origin[1] + frame.height; ty++) {
     if (ty < 0 || ty >= tileCount) continue;
-    for (let tx = Math.floor(origin[0] / TILE_SIZE); tx * TILE_SIZE < origin[0] + FRAME_WIDTH; tx++) {
+    for (let tx = Math.floor(origin[0] / TILE_SIZE); tx * TILE_SIZE < origin[0] + frame.width; tx++) {
       const left = Math.round(tx * TILE_SIZE - origin[0]);
       const top = Math.round(ty * TILE_SIZE - origin[1]);
       const wrappedX = ((tx % tileCount) + tileCount) % tileCount;
@@ -137,22 +176,25 @@ export async function renderParcelMapHtml(report: ParcelReport): Promise<string>
   const shapes = [
     ...neighbors.map(
       (ring) =>
-        `<path d="${toSvgPath(ring, zoom, origin)}" fill="${NEIGHBOR_FILL}" fill-opacity="0.15" stroke="${NEIGHBOR_STROKE}" stroke-width="1"/>`,
+        `<path d="${toSvgPath(ring, zoom, origin)}" fill="${palette.neighborFill}" fill-opacity="0.15" stroke="${palette.neighborStroke}" stroke-width="1"${palette.neighborDash ? ` stroke-dasharray="${palette.neighborDash}"` : ""}/>`,
     ),
-    `<path d="${toSvgPath(parcel, zoom, origin)}" fill="${PARCEL_FILL}" fill-opacity="0.22" stroke="${PARCEL_STROKE}" stroke-width="3" stroke-linejoin="round"/>`,
+    palette.parcelCasing
+      ? `<path d="${toSvgPath(parcel, zoom, origin)}" fill="none" stroke="${palette.parcelCasing}" stroke-opacity="0.6" stroke-width="6" stroke-linejoin="round"/>`
+      : "",
+    `<path d="${toSvgPath(parcel, zoom, origin)}" fill="${palette.parcelFill}" fill-opacity="${palette.parcelFillOpacity}" stroke="${palette.parcelStroke}" stroke-width="3" stroke-linejoin="round"/>`,
     ...buildings.map(
       (ring) =>
-        `<path d="${toSvgPath(ring, zoom, origin)}" fill="${BUILDING_FILL}" fill-opacity="0.55" stroke="${BUILDING_STROKE}" stroke-width="1"/>`,
+        `<path d="${toSvgPath(ring, zoom, origin)}" fill="${palette.buildingFill}" fill-opacity="${palette.buildingFillOpacity}" stroke="${palette.buildingStroke}" stroke-width="1"/>`,
     ),
   ].join("");
 
   const legend = [
-    `<span><i style="background:${PARCEL_FILL}55;border-color:${PARCEL_STROKE}"></i>Sklypas</span>`,
+    `<span><i style="background:${palette.parcelFill}55;border-color:${palette.parcelStroke}"></i>Sklypas</span>`,
     buildings.length > 0
-      ? `<span><i style="background:${BUILDING_FILL}8c;border-color:${BUILDING_STROKE}"></i>Pastatai</span>`
+      ? `<span><i style="background:${palette.buildingFill}8c;border-color:${palette.buildingStroke}"></i>Pastatai</span>`
       : "",
     neighbors.length > 0
-      ? `<span><i style="background:${NEIGHBOR_FILL}40;border-color:${NEIGHBOR_STROKE}"></i>Gretimi sklypai</span>`
+      ? `<span><i style="background:${palette.neighborFill}40;border-color:${palette.neighborStroke}"></i>Gretimi sklypai</span>`
       : "",
   ].join("");
 
@@ -160,13 +202,13 @@ export async function renderParcelMapHtml(report: ParcelReport): Promise<string>
 
   return `
     <figure class="parcel-map">
-      <div class="parcel-map__frame" style="width:${FRAME_WIDTH}px;height:${FRAME_HEIGHT}px">
+      <div class="parcel-map__frame" style="width:${frame.width}px;height:${frame.height}px">
         ${tiles.join("")}
-        <svg viewBox="0 0 ${FRAME_WIDTH} ${FRAME_HEIGHT}" width="${FRAME_WIDTH}" height="${FRAME_HEIGHT}">${shapes}</svg>
+        <svg viewBox="0 0 ${frame.width} ${frame.height}" width="${frame.width}" height="${frame.height}">${shapes}</svg>
         ${renderScaleBar(centerLat, zoom)}
         <div class="parcel-map__attribution">© OpenStreetMap</div>
       </div>
-      <figcaption class="parcel-map__legend">${legend}</figcaption>
+      ${withLegend ? `<figcaption class="parcel-map__legend">${legend}</figcaption>` : ""}
     </figure>
   `;
 }
